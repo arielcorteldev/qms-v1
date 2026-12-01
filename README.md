@@ -37,6 +37,8 @@ When running as a Windows service with NSSM:
 nssm set QMS AppEnvironmentExtra PORT=3000 ADMIN_PIN=yourpin
 ```
 
+For the full office setup (server service, front desk PCs, TV display), see [DEPLOYMENT.md](DEPLOYMENT.md).
+
 ## Access
 
 | View          | URL                              | Use on              |
