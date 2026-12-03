@@ -95,6 +95,60 @@ C:\nssm\nssm.exe stop QMS
 C:\nssm\nssm.exe edit QMS       # opens a settings window (e.g. to change the PIN)
 ```
 
+## Updating the system
+
+Use these steps whenever there is a new version of the app (bug fixes, new features, design changes).
+
+```
+back up → stop service → copy new files → (npm install?) → start service → refresh every browser → checklist
+```
+
+**When:** after office hours. Restarting during the day is safe, because the server restores today's queue from `state.json`, but avoid it while people are being served.
+
+Run every command in **PowerShell as Administrator** on the server PC.
+
+**1. Back up.** Copy the `C:\qms` folder to `C:\qms-backup-YYYY-MM-DD` (today's date). This copy is your rollback if the update goes wrong.
+
+**2. Stop the service.**
+
+```powershell
+C:\nssm\nssm.exe stop QMS
+```
+
+**3. Copy the new code.** Overwrite the files in `C:\qms\backend` and `C:\qms\frontend` with the updated ones. **Never overwrite or delete:**
+- `backend\node_modules`: installed libraries (rebuilt in step 4 if needed).
+- `backend\state.json`: today's queue.
+- `logs\`: the server's log files.
+
+**4. Install dependencies (only if `backend\package.json` changed).**
+
+```powershell
+cd C:\qms\backend
+npm install
+```
+
+**5. New settings (only if the update says so).** If the update needs a new environment variable, run `C:\nssm\nssm.exe edit QMS`, open the **Environment** tab, add it, and click **Edit service**.
+
+**6. Start the service and check it.**
+
+```powershell
+C:\nssm\nssm.exe start QMS
+C:\nssm\nssm.exe status QMS     # should say SERVICE_RUNNING
+```
+
+**7. Refresh every browser.** Each page loaded its code once when it was opened. After the restart it reconnects to the server, but it keeps running the **old** page code until it is reloaded.
+- Front desk PCs and the admin PC: press `Ctrl+F5`.
+- Display (kiosk): press `F5`, or press `Alt+F4` and open the startup shortcut again.
+
+**8. Verify.** Go through the [Checklist after setup](#checklist-after-setup). If something fails, check `C:\qms\logs\err.log`.
+
+### Rolling back
+
+If the new version doesn't work:
+1. `C:\nssm\nssm.exe stop QMS`
+2. Copy the backup folder's `backend` and `frontend` back into `C:\qms`. Keep the current `backend\state.json` so today's queue isn't lost.
+3. `C:\nssm\nssm.exe start QMS`, then refresh every browser (step 7).
+
 ## B. Front desk PCs
 
 1. Open Chrome and go to that desk's URL (see the table above).
