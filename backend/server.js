@@ -13,13 +13,23 @@ const io = new Server(server, {
 
 // ─── State ───────────────────────────────────────────────────────────────────
 
+// Counter names are fixed ("Counter <id>") and can't be renamed. The pages add
+// the role subtitle themselves (Receiving / Releasing) from releasingCounterId.
+// Keeping names fixed also means no admin-typed text ever reaches the pages'
+// innerHTML templates.
 const DEFAULT_COUNTERS = [
   { id: 1, name: 'Counter 1', enabled: true },
   { id: 2, name: 'Counter 2', enabled: true },
-  { id: 3, name: 'Releasing Window', enabled: true },
+  { id: 3, name: 'Counter 3', enabled: true },
 ];
 
-// Counter 3 is the Releasing Window. It never pulls from the regular/priority
+// The one place the display name of a counter is built. Used for new log
+// entries, the audio call, and to clean up names in restored state files.
+function fixedCounterName(id) {
+  return `Counter ${id}`;
+}
+
+// Counter 3 is the releasing counter (subtitle "Releasing"). It never pulls from the regular/priority
 // queue; it only calls back tickets that Counter 1/2 sent to releasing.
 // Kept as a constant (not a per-counter field) because the role is fixed, so
 // restored state files need no migration. It is also sent to clients in
@@ -39,7 +49,7 @@ function freshState() {
     completedNumbers: [],
     servedCounts: { regular: 0, priority: 0 },
     // forRelease: tickets Counter 1/2 finished processing whose document still
-    // has to be handed over at the Releasing Window. Kept in arrival order.
+    // has to be handed over at Counter 3. Kept in arrival order.
     // Each item: { lane, seq, display, fromCounterId, queuedAt (ISO string), name }
     // name = name on the requested document (e.g. the child on a Live Birth),
     // typed by Counter 1/2 staff. May be '' (skipped). Items saved before this
@@ -125,7 +135,15 @@ function loadState() {
     // Start from a fresh state and overlay the saved one, so any field added to
     // freshState() in a future version still gets a default value.
     console.log('Restored queue state from', STATE_FILE);
-    return { ...freshState(), ...s };
+    const restored = { ...freshState(), ...s };
+
+    // Counter names used to be renameable. A file saved earlier today (before
+    // this version) may still hold a custom name, or the old "Releasing
+    // Window". Force every name back to the fixed one, in the counters list
+    // AND in the log, because admin.html renders log names with innerHTML.
+    restored.counters = restored.counters.map(c => ({ ...c, name: fixedCounterName(c.id) }));
+    restored.log = restored.log.map(e => ({ ...e, counterName: fixedCounterName(e.counterId) }));
+    return restored;
   } catch (err) {
     // Unreadable or invalid JSON -> don't crash on boot, just start fresh.
     console.error('Could not load queue state:', err.message);
@@ -142,7 +160,7 @@ function getCounter(id) {
   return state.counters.find(c => c.id === id);
 }
 
-// True if this counter is the Releasing Window (used by the guards below).
+// True if this counter is Counter 3, the releasing counter (used by the guards below).
 function isReleasing(cid) {
   return cid === RELEASING_COUNTER_ID;
 }
@@ -193,7 +211,7 @@ function returnToLane(lane, seq) {
 }
 
 function broadcastState() {
-  // Every handler that changes the queue (start, call, done, reset, rename,
+  // Every handler that changes the queue (start, call, done, reset,
   // toggle) already ends by calling this function. Saving here means one place
   // covers them all, and a future handler can't forget to persist its change.
   saveState();
@@ -222,7 +240,7 @@ function logEntry({ ticket, lane, counterId, status }) {
     ticket,
     lane,
     counterId,
-    counterName: counter ? counter.name : `Counter ${counterId}`,
+    counterName: counter ? counter.name : fixedCounterName(counterId),
     timestamp: new Date().toISOString(),
     status,
   });
@@ -234,7 +252,7 @@ function logEntry({ ticket, lane, counterId, status }) {
 
 // ─── Admin PIN ───────────────────────────────────────────────────────────────
 //
-// Admin actions (start, reset, rename counter, enable/disable counter) require
+// Admin actions (start, reset, enable/disable counter) require
 // a PIN. The check happens HERE on the server, because anyone on the LAN can
 // send these socket events without ever opening admin.html. Hiding a button in
 // the page would not protect anything.
@@ -330,7 +348,7 @@ io.on('connection', (socket) => {
   }));
 
   // kind: 'serve' = called from the queue at Counter 1/2,
-  //       'release' = called back to the Releasing Window. The display uses it
+  //       'release' = called back to Counter 3. The display uses it
   //       to pick the announcement wording.
   function emitCalled({ lane, seq, counter, kind = 'serve' }) {
     io.emit('number:called', {
@@ -364,7 +382,7 @@ io.on('connection', (socket) => {
     if (!counter) return socket.emit('error', 'Invalid counter.');
     if (!counter.enabled) return socket.emit('error', 'Counter is disabled.');
     // Enforced here, not just by hiding buttons: any LAN client can emit events.
-    if (isReleasing(cid)) return socket.emit('error', 'Releasing Window cannot call from the queue.');
+    if (isReleasing(cid)) return socket.emit('error', 'Counter 3 cannot call from the queue.');
     const current = state.activeNumbers[cid];
     if (current !== undefined && current?.lane !== 'priority') {
       return socket.emit('error', 'Finish current number first.');
@@ -396,7 +414,7 @@ io.on('connection', (socket) => {
     if (!state.started) return socket.emit('error', 'Queue not started.');
     if (!counter) return socket.emit('error', 'Invalid counter.');
     if (!counter.enabled) return socket.emit('error', 'Counter is disabled.');
-    if (isReleasing(cid)) return socket.emit('error', 'Releasing Window cannot call from the queue.');
+    if (isReleasing(cid)) return socket.emit('error', 'Counter 3 cannot call from the queue.');
     if (state.activeNumbers[cid] !== undefined) return socket.emit('error', 'Finish current number first.');
 
     const seq = takeNextFromLane('priority');
@@ -410,7 +428,7 @@ io.on('connection', (socket) => {
 
   // Mark current number as done — the END of a client's visit, so it counts as served.
   //   Counter 1/2: "Done (No Release)" — nothing to hand over.
-  //   Releasing Window: "Mark as Released" — document handed over.
+  //   Counter 3: "Mark as Released" — document handed over.
   socket.on('counter:markDone', (payload) => {
     const { counterId } = payload || {}; // see callNext: never crash on a missing payload
     const cid = parseInt(counterId, 10);
@@ -434,7 +452,7 @@ io.on('connection', (socket) => {
 
   // ─── Releasing flow ────────────────────────────────────────────────────────
   //
-  //   Counter 1/2 ── Send to Releasing ──► forRelease[] ──► Releasing Window picks
+  //   Counter 1/2 ── Send to Releasing ──► forRelease[] ──► Counter 3 picks
   //                                            ▲                     │
   //                                            └── Return to List ───┤
   //                                                                  └─ Mark as Released (markDone above)
@@ -450,7 +468,7 @@ io.on('connection', (socket) => {
     const current = state.activeNumbers[cid];
 
     if (!getCounter(cid)) return socket.emit('error', 'Invalid counter.');
-    if (isReleasing(cid)) return socket.emit('error', 'Releasing Window cannot send to releasing.');
+    if (isReleasing(cid)) return socket.emit('error', 'Counter 3 cannot send to releasing.');
     if (current === undefined) return socket.emit('error', 'No active number to send.');
 
     state.forRelease.push({
@@ -468,7 +486,7 @@ io.on('connection', (socket) => {
     broadcastState();
   });
 
-  // Releasing Window calls a specific waiting ticket (picked from the list,
+  // Counter 3 calls a specific waiting ticket (picked from the list,
   // because documents can be ready out of order).
   socket.on('release:call', (payload) => {
     const { counterId, display } = payload || {}; // see callNext: never crash on a missing payload
@@ -477,7 +495,7 @@ io.on('connection', (socket) => {
 
     if (!state.started) return socket.emit('error', 'Queue not started.');
     if (!counter) return socket.emit('error', 'Invalid counter.');
-    if (!isReleasing(cid)) return socket.emit('error', 'Only the Releasing Window can call for release.');
+    if (!isReleasing(cid)) return socket.emit('error', 'Only Counter 3 can call for release.');
     if (!counter.enabled) return socket.emit('error', 'Counter is disabled.');
     if (state.activeNumbers[cid] !== undefined) return socket.emit('error', 'Finish current number first.');
 
@@ -510,7 +528,7 @@ io.on('connection', (socket) => {
     const counter = getCounter(cid);
     const current = state.activeNumbers[cid];
 
-    if (!counter || !isReleasing(cid)) return socket.emit('error', 'Only the Releasing Window can recall.');
+    if (!counter || !isReleasing(cid)) return socket.emit('error', 'Only Counter 3 can recall.');
     if (current === undefined) return socket.emit('error', 'No active number to recall.');
 
     emitCalled({ lane: current.lane, seq: current.seq, counter, kind: 'release' });
@@ -525,7 +543,7 @@ io.on('connection', (socket) => {
     const cid = parseInt(counterId, 10);
     const current = state.activeNumbers[cid];
 
-    if (!getCounter(cid) || !isReleasing(cid)) return socket.emit('error', 'Only the Releasing Window can return tickets.');
+    if (!getCounter(cid) || !isReleasing(cid)) return socket.emit('error', 'Only Counter 3 can return tickets.');
     if (current === undefined) return socket.emit('error', 'No active number to return.');
 
     state.forRelease.push({
@@ -546,16 +564,6 @@ io.on('connection', (socket) => {
     logEntry({ ticket: current.display, lane: current.lane, counterId: cid, status: 'Returned' });
     broadcastState();
   });
-
-  // Rename a counter (admin only)
-  socket.on('admin:renameCounter', adminOnly(socket, ({ counterId, name }) => {
-    const cid = parseInt(counterId, 10);
-    const counter = getCounter(cid);
-    if (!counter) return;
-    if (!name || !name.trim()) return;
-    counter.name = name.trim().slice(0, 30);
-    broadcastState();
-  }));
 
   // Enable / disable a counter (admin only)
   socket.on('admin:toggleCounter', adminOnly(socket, ({ counterId }) => {

@@ -19,7 +19,7 @@ node server.js  ?c=1 / ?c=2 / ?c=3      (voice announcements)
 |---|---|---|
 | Server PC | Runs the app as a Windows service (fixed IP) | — |
 | Front desk PC 1 / 2 | Counter 1 / Counter 2 | `http://<server-ip>:3000/counter.html?c=1` / `?c=2` |
-| Front desk PC 3 | Releasing Window | `http://<server-ip>:3000/counter.html?c=3` |
+| Front desk PC 3 | Counter 3 (Releasing) | `http://<server-ip>:3000/counter.html?c=3` |
 | Supervisor PC | Admin panel | `http://<server-ip>:3000/admin.html` |
 | TV (via mini PC) | Public display | `http://<server-ip>:3000/display.html` |
 
@@ -181,7 +181,7 @@ If the new version doesn't work:
 - [ ] From a front desk PC, `http://<server-ip>:3000` loads the hub.
 - [ ] Admin → Start Queue works with the PIN.
 - [ ] Counter 1 calls a number: the TV updates **and speaks it**.
-- [ ] Send to Releasing → Releasing Window releases it → all screens update.
+- [ ] Send to Releasing → Counter 3 releases it → all screens update.
 - [ ] Restart the server PC: the service comes back without anyone logging in, the queue is restored, and the pages reconnect.
 
 ## Troubleshooting

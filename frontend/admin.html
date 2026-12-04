@@ -190,10 +190,11 @@
         const div = document.createElement('div');
         div.className = 'counter-item' + (c.enabled ? '' : ' disabled-counter');
         div.innerHTML = `
-          <!-- "R" marks the Releasing Window; other counters show their number. -->
-          <div class="counter-num">${c.id === state.releasingCounterId ? 'R' : c.id}</div>
+          <div class="counter-num">${c.id}</div>
           <div class="counter-info">
-            <input class="counter-name-input" data-id="${c.id}" value="${c.name}" maxlength="30" />
+            <!-- Fixed label built from the id (names can't be renamed), so no
+                 stored text goes into this innerHTML template. -->
+            <div class="counter-name-label">Counter ${c.id} · ${c.id === state.releasingCounterId ? 'Releasing' : 'Receiving'}</div>
             <div class="counter-serving ${active !== undefined ? 'active' : ''}">
               ${active !== undefined ? `${c.id === state.releasingCounterId ? 'Releasing' : 'Serving'} ${display}${lane === 'priority' ? ' (Priority)' : ''}` : 'No active number'}
             </div>
@@ -203,16 +204,6 @@
           </button>
         `;
         $counters.appendChild(div);
-      });
-
-      // Name inputs
-      $counters.querySelectorAll('.counter-name-input').forEach(input => {
-        input.addEventListener('change', () => {
-          adminEmit('admin:renameCounter', {
-            counterId: parseInt(input.dataset.id),
-            name: input.value,
-          });
-        });
       });
 
       // Toggle buttons
@@ -318,7 +309,7 @@
     function cancelPin() {
       pendingAction = null;
       hidePinModal();
-      render(); // put any unsaved typed value (e.g. a counter name) back to the server's value
+      render(); // redraw from the server's state, dropping the cancelled action
     }
 
     document.getElementById('pin-submit').addEventListener('click', submitPin);

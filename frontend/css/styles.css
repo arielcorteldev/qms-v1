@@ -887,21 +887,13 @@ html, body {
   flex: 1;
 }
 
-.counter-name-input {
-  background: transparent;
-  border: none;
-  border-bottom: 1px solid var(--color-neutral-800);
+/* Admin counter row: fixed "Counter N · Receiving/Releasing" label
+   (replaces the old rename input, same font so the row keeps its look). */
+.counter-name-label {
   color: var(--color-neutral-800);
   font-family: var(--font-body);
   font-size: var(--font-size-body-sm);
-  width: 100%;
   padding: 0.1rem 0;
-  outline: none;
-  transition: border-color 0.15s;
-}
-
-.counter-name-input:focus {
-  border-color: var(--color-primary-600);
 }
 
 .counter-serving {

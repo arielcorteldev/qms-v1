@@ -13,8 +13,9 @@
   <div class="counter-page">
     <header>
     <div>
-      <div class="header-id" id="counter-id-label">—</div>
+      <!-- Big title "Counter N" on top, small role subtitle below. -->
       <div class="counter-name" id="counter-name-label">—</div>
+      <div class="header-id" id="counter-id-label">—</div>
     </div>
     <div class="queue-status">
       <span class="dot" id="conn-dot"></span>
@@ -130,13 +131,13 @@
     const MY_ID = parseInt(params.get('c') || '1', 10);
 
     if (![1,2,3].includes(MY_ID)) {
-      document.body.innerHTML = '<p style="padding:2rem;font-family:monospace;color:#ff4d4d">Invalid counter ID. Use ?c=1 or ?c=2 for the counters, or ?c=3 for the Releasing Window.</p>';
+      document.body.innerHTML = '<p style="padding:2rem;font-family:monospace;color:#ff4d4d">Invalid counter ID. Use ?c=1 or ?c=2 for the counters, or ?c=3 for Counter 3 (Releasing).</p>';
       throw new Error('invalid counter');
     }
 
-    // Neutral placeholder; render() sets the real title once state arrives
-    // (we don't know yet whether this is the Releasing Window).
-    document.title = 'QMS';
+    // The title only needs the id from the URL, so it can be set right away.
+    // (render() sets it again on every state update; harmless.)
+    document.title = `Counter ${MY_ID} — QMS`;
 
     const socket = io();
     let state = {};
@@ -211,13 +212,12 @@
       // Overlay
       $notStarted.style.display = state.started ? 'none' : '';
 
-      // Header + tab title: the Releasing Window is labelled by its role, not
-      // its number. Set here (not at init) because releasingCounterId only
-      // arrives with the first state payload.
-      const label = isReleasing ? 'Releasing Window' : `Counter ${MY_ID}`;
-      $counterIdLbl.textContent = label;
-      document.title = `${label} — QMS`;
-      $counterName.textContent = counter?.name || `Counter ${MY_ID}`;
+      // Header: fixed title "Counter N" + role subtitle. The subtitle is set
+      // here (not at init) because releasingCounterId only arrives with the
+      // first state payload.
+      $counterName.textContent = `Counter ${MY_ID}`;
+      $counterIdLbl.textContent = isReleasing ? 'Releasing' : 'Receiving';
+      document.title = `Counter ${MY_ID} — QMS`;
 
       // Active number
       const numChanged = (myDisplay ?? '—') !== (prevActive?.display ?? prevActive ?? '—');
@@ -321,7 +321,7 @@
           isMe ? 'is-me' : '',
         ].join(' ');
         card.innerHTML = `
-          <div class="other-card-name">${c.name}${isMe ? ' (you)' : ''}${!c.enabled ? ' ·off' : ''}</div>
+          <div class="other-card-name">Counter ${c.id}${isMe ? ' (you)' : ''}${!c.enabled ? ' ·off' : ''}</div>
           <div class="other-card-num ${active === undefined ? 'empty' : ''}">${display ?? '·'}</div>
         `;
         $othersGrid.appendChild(card);
