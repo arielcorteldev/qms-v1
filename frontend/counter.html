@@ -29,6 +29,9 @@
         <span class="badge lane-badge lane-priority" id="active-lane-badge" style="display:none;margin-left:0.5rem;vertical-align:middle">Priority</span>
       </div>
       <div class="number-value idle" id="active-number">—</div>
+      <!-- Releasing Window: name on the document of the ticket being released.
+           Filled with textContent in render() (staff-typed text, never innerHTML). -->
+      <div class="number-docname" id="active-docname" hidden></div>
     </div>
 
     <!--
@@ -72,6 +75,28 @@
         <div class="key-hint" style="margin-top:0.5rem">
           <span class="key">D</span>
         </div>
+      </div>
+    </div>
+
+    <!--
+      Counter 1/2: "Send to Releasing" opens this row instead of sending right
+      away, so staff can type the name on the requested document (e.g. the child
+      on a Live Birth). Enter/Send sends with the name, Skip sends without one,
+      Esc closes it without sending. No data-mode attribute on purpose: render()
+      would otherwise un-hide it; it's shown/hidden only by open/closeNameEntry().
+    -->
+    <div class="name-entry" id="name-entry" hidden>
+      <label class="name-entry-label" for="name-input">Name on document</label>
+      <div class="name-entry-row">
+        <!-- maxlength matches the server's NAME_MAX; the server still enforces it. -->
+        <input class="name-entry-input" id="name-input" type="text" maxlength="40"
+               autocomplete="off" spellcheck="false" placeholder="e.g. Juan Dela Cruz" />
+        <button class="btn btn-call" id="btn-name-send">Send</button>
+        <button class="btn btn-outline" id="btn-name-skip">Skip</button>
+      </div>
+      <div class="key-hint">
+        <span class="key">Enter</span><span class="name-entry-hint">send</span>
+        <span class="key">Esc</span><span class="name-entry-hint">cancel</span>
       </div>
     </div>
 
@@ -137,6 +162,16 @@
     const $totalServed = document.getElementById('total-served');
     const $notStarted  = document.getElementById('not-started');
     const $queueInfo   = document.getElementById('queue-info');
+    const $activeDocName = document.getElementById('active-docname');
+    const $nameEntry   = document.getElementById('name-entry');
+    const $nameInput   = document.getElementById('name-input');
+    const $btnNameSend = document.getElementById('btn-name-send');
+    const $btnNameSkip = document.getElementById('btn-name-skip');
+
+    // Which ticket the open name field belongs to (e.g. "12"), or null when
+    // closed. render() uses it to close the field if that ticket goes away
+    // (marked done, cancelled), so a name can never be sent for the wrong ticket.
+    let nameEntryTicket = null;
 
     // ── Connection ────────────────────────────────────────────────────────────
     socket.on('connect', () => {
@@ -203,6 +238,18 @@
         $laneBadge.style.display = 'none';
       }
 
+      // Document name under the number. Only release tickets carry a name, so in
+      // practice this shows on the Releasing Window. textContent keeps any
+      // staff-typed "<...>" as plain text.
+      const myName = (hasActive && myActive?.name) || '';
+      $activeDocName.textContent = myName;
+      $activeDocName.hidden = !myName;
+
+      // Close the name field if the ticket it was opened for is no longer ours.
+      if (nameEntryTicket !== null && (isReleasing || !hasActive || myDisplay !== nameEntryTicket)) {
+        closeNameEntry();
+      }
+
       // Buttons
       // These are convenience only: the server re-checks every rule, because
       // any LAN client could emit events directly.
@@ -237,7 +284,20 @@
         forRelease.forEach(t => {
           const btn = document.createElement('button');
           btn.className = 'release-ticket' + (t.lane === 'priority' ? ' is-priority' : '');
-          btn.textContent = t.display;
+          // Number on top, document name below (if one was entered), so staff
+          // can pull the right document before calling. Built with
+          // createElement + textContent: names are staff-typed text.
+          const num = document.createElement('span');
+          num.className = 'release-ticket-num';
+          num.textContent = t.display;
+          btn.appendChild(num);
+          if (t.name) {
+            const nm = document.createElement('span');
+            nm.className = 'release-ticket-name';
+            nm.textContent = t.name;
+            nm.title = t.name; // full name on hover if it's cut off
+            btn.appendChild(nm);
+          }
           btn.disabled = !state.started || !enabled || hasActive;
           btn.addEventListener('click', () => {
             socket.emit('release:call', { counterId: MY_ID, display: t.display });
@@ -284,8 +344,52 @@
       socket.emit('counter:markDone', { counterId: MY_ID });
     });
 
-    $btnSendRel.addEventListener('click', () => {
-      socket.emit('counter:sendToRelease', { counterId: MY_ID });
+    // Send to Releasing now asks for the document name first.
+    $btnSendRel.addEventListener('click', openNameEntry);
+
+    // ── Name entry (Send to Releasing) ────────────────────────────────────────
+    // Flow: S / button ─► field opens, cursor in it ─► Enter/Send or Skip ─► emit
+    //                                               └─► Esc ─► close, nothing sent
+    function openNameEntry() {
+      if ($btnSendRel.disabled) return;
+      // Remember which ticket this is for (see nameEntryTicket above).
+      const active = state.activeNumbers?.[MY_ID];
+      nameEntryTicket = active?.display ?? active;
+      $nameInput.value = '';
+      $nameEntry.hidden = false;
+      $nameInput.focus();
+    }
+
+    function closeNameEntry() {
+      nameEntryTicket = null;
+      $nameInput.value = '';
+      $nameEntry.hidden = true;
+      // Return focus to the page, so the Enter/P/D/S shortcuts work again
+      // (they're ignored while the focus is inside an input).
+      $nameInput.blur();
+    }
+
+    // name '' = skipped. The server trims and caps it, so no cleanup here:
+    // the rules live in one place (server.js cleanName).
+    function sendToRelease(name) {
+      socket.emit('counter:sendToRelease', { counterId: MY_ID, name });
+      closeNameEntry();
+    }
+
+    $btnNameSend.addEventListener('click', () => sendToRelease($nameInput.value));
+    $btnNameSkip.addEventListener('click', () => sendToRelease(''));
+
+    // The global shortcut handler below ignores key presses inside inputs, so
+    // typing "Pedro" won't trigger Call Priority. This handler covers the
+    // two keys that matter while typing.
+    $nameInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        sendToRelease($nameInput.value);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        closeNameEntry();
+      }
     });
 
     $btnRecall.addEventListener('click', () => {
@@ -313,8 +417,10 @@
       // The disabled checks also enforce mode: S is always disabled on the
       // Releasing Window, R is always disabled on Counter 1/2.
       if ((e.key === 's' || e.key === 'S') && !$btnSendRel.disabled) {
+        // preventDefault stops this "s" from being typed into the field
+        // that openNameEntry() is about to focus.
         e.preventDefault();
-        socket.emit('counter:sendToRelease', { counterId: MY_ID });
+        openNameEntry();
       }
       if ((e.key === 'r' || e.key === 'R') && !$btnRecall.disabled) {
         e.preventDefault();

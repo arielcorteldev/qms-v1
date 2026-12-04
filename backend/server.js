@@ -40,7 +40,10 @@ function freshState() {
     servedCounts: { regular: 0, priority: 0 },
     // forRelease: tickets Counter 1/2 finished processing whose document still
     // has to be handed over at the Releasing Window. Kept in arrival order.
-    // Each item: { lane, seq, display, fromCounterId, queuedAt (ISO string) }
+    // Each item: { lane, seq, display, fromCounterId, queuedAt (ISO string), name }
+    // name = name on the requested document (e.g. the child on a Live Birth),
+    // typed by Counter 1/2 staff. May be '' (skipped). Items saved before this
+    // field existed have no name; every reader falls back to ''.
     forRelease: [],
     counters: DEFAULT_COUNTERS.map(c => ({ ...c })),
     log: [],        // { ticket, lane, counterId, counterName, timestamp, status }
@@ -146,6 +149,22 @@ function isReleasing(cid) {
 
 function ticketDisplay(lane, seq) {
   return lane === 'priority' ? `P${seq}` : String(seq);
+}
+
+// Max length of a document name. Long enough for most Filipino full names,
+// short enough to fit on one line of the TV display.
+const NAME_MAX = 40;
+
+// Clean a staff-typed document name before it is stored and shown on the TV.
+// The payload comes from any LAN client, so never trust its type or size:
+//   - anything that isn't a string (missing, number, object) becomes ''
+//   - trim the ends and collapse runs of spaces/tabs/newlines to one space,
+//     so "Juan   Dela\nCruz" can't break the single-line layout
+//   - cap the length so a pasted paragraph can't bloat state.json
+// HTML escaping is NOT done here: the pages render names with textContent.
+function cleanName(raw) {
+  if (typeof raw !== 'string') return '';
+  return raw.replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
 }
 
 function normalizeReturned(arr) {
@@ -423,7 +442,10 @@ io.on('connection', (socket) => {
   // Counter 1/2 finished processing; client now waits for their document.
   // NOT counted as served yet — that happens when it's released.
   socket.on('counter:sendToRelease', (payload) => {
-    const { counterId } = payload || {}; // see callNext: never crash on a missing payload
+    // name is optional (Skip sends ''). The ticket itself is NOT taken from the
+    // payload: we look up what this counter actually holds, so a forged event
+    // can't attach a name to someone else's ticket.
+    const { counterId, name } = payload || {}; // see callNext: never crash on a missing payload
     const cid = parseInt(counterId, 10);
     const current = state.activeNumbers[cid];
 
@@ -438,6 +460,7 @@ io.on('connection', (socket) => {
       fromCounterId: cid,
       // queuedAt lets "Return to List" put a ticket back in its original spot.
       queuedAt: new Date().toISOString(),
+      name: cleanName(name),
     });
     delete state.activeNumbers[cid];
 
@@ -465,12 +488,14 @@ io.on('connection', (socket) => {
 
     const [ticket] = state.forRelease.splice(idx, 1);
     // Keep queuedAt on the active ticket so Return to List can restore its position.
+    // Carry name too: the TV reads it from activeNumbers to show under the number.
     state.activeNumbers[cid] = {
       lane: ticket.lane,
       seq: ticket.seq,
       display: ticket.display,
       fromCounterId: ticket.fromCounterId,
       queuedAt: ticket.queuedAt,
+      name: ticket.name || '',
     };
 
     emitCalled({ lane: ticket.lane, seq: ticket.seq, counter, kind: 'release' });
@@ -510,6 +535,8 @@ io.on('connection', (socket) => {
       fromCounterId: current.fromCounterId,
       // Fallback for a ticket that somehow has no queuedAt: treat it as newest.
       queuedAt: current.queuedAt || new Date().toISOString(),
+      // Keep the name so the ticket still shows it when called again later.
+      name: current.name || '',
     });
     // ISO timestamps sort correctly as plain strings, so this restores the
     // ticket to its original position in arrival order.

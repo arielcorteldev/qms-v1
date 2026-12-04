@@ -567,6 +567,87 @@ html, body {
   color: var(--color-neutral-800);
 }
 
+/* Release ticket = number on top, document name below. Stacked in a column;
+   max-width keeps one long name from stretching a button across the row. */
+.release-ticket {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 12rem;
+}
+
+.release-ticket-name {
+  font-family: var(--font-body);
+  font-size: var(--font-size-body-xs);
+  font-weight: var(--font-weight-500);
+  margin-top: 0.15rem;
+  max-width: 100%;
+  /* One line, cut with "…" (full name shows in the hover tooltip). */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Name under the big number on the counter page (Releasing Window). */
+.number-docname {
+  font-family: var(--font-heading);
+  font-size: var(--font-size-h6-desktop);
+  font-weight: var(--font-weight-700);
+  text-transform: uppercase;
+  color: var(--color-neutral-950);
+  margin-top: 0.5rem;
+  max-width: 90vw;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Counter 1/2: name entry before Send to Releasing ──────────────────────── */
+.name-entry {
+  width: 100%;
+  max-width: 480px;
+  text-align: center;
+}
+
+.name-entry-label {
+  display: block;
+  font-family: var(--font-body);
+  font-size: var(--font-size-body-sm);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--color-neutral-800);
+  margin-bottom: 0.5rem;
+}
+
+.name-entry-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.name-entry-input {
+  flex: 1;
+  min-width: 0; /* lets the input shrink inside the flex row instead of overflowing */
+  font-family: var(--font-heading);
+  font-size: var(--font-size-body-md);
+  padding: 0.6rem 0.8rem;
+  border: 2px solid var(--color-primary-600);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-50);
+  color: var(--color-neutral-950);
+}
+
+.name-entry-input:focus {
+  outline: 2px solid var(--color-primary-300);
+  outline-offset: 2px;
+}
+
+.name-entry-hint {
+  font-family: var(--font-body);
+  font-size: var(--font-size-body-xs);
+  color: var(--color-neutral-800);
+  margin-right: 0.5rem;
+}
+
 /* ── Other Counters Grid ───────────────────────────────────────────────────── */
 .others-section {
   width: 100%;
@@ -1105,6 +1186,22 @@ tbody td {
 
 .counter-number.flash {
   animation: numflash 0.35s ease-out;
+}
+
+/* Name on the document, under the called number on the TV.
+   Must never wrap and push the layout around: one line, cut with "…".
+   max-width: 100% + the panel's own padding keeps it inside the panel. */
+.counter-panel-docname {
+  font-family: var(--font-heading);
+  font-size: var(--font-size-h5-desktop);
+  font-weight: var(--font-weight-700);
+  letter-spacing: 0.03em;
+  color: var(--color-neutral-950);
+  margin-top: -0.5rem;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .priority-line {

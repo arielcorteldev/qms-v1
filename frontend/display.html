@@ -198,6 +198,22 @@
           </div>
         `;
 
+        // Document name under the number (release calls only). Added as its own
+        // element with textContent, NOT inside the innerHTML template above:
+        // the name is staff-typed text going onto a public screen, so a typed
+        // "<img onerror=...>" must show as plain text, never run.
+        // CSS keeps it on one line and cuts it with "…" if it's too long.
+        const docName = hasNum && typeof active?.name === 'string' ? active.name : '';
+        if (docName) {
+          const nameEl = document.createElement('div');
+          nameEl.className = 'counter-panel-docname';
+          nameEl.textContent = docName.toUpperCase();
+          // Sit directly under the big number (before the status line).
+          // Search inside `panel`, not `document`: the panel isn't on the page
+          // yet (appendChild happens below), so getElementById would miss it.
+          panel.querySelector('.counter-number').after(nameEl);
+        }
+
         area.appendChild(panel);
 
         if (changed) {
