@@ -90,9 +90,9 @@ html, body {
 }
 
 .badge.lane-priority {
-  background: color-mix(in srgb, var(--color-accent-yellow-500) 14%, transparent);
-  color: var(--color-accent-yellow-700);
-  border: 1px solid var(--color-accent-yellow-500);
+  background: color-mix(in srgb, var(--color-accent-green-500) 14%, transparent);
+  color: var(--color-accent-green-700);
+  border: 1px solid var(--color-accent-green-500);
 }
 
 .badge.error {
@@ -142,12 +142,12 @@ html, body {
 }
 
 .btn-priority {
-  background: color-mix(in srgb, var(--color-accent-yellow-500) 85%, var(--color-primary-500));
+  background: color-mix(in srgb, var(--color-accent-green-500) 85%, var(--color-primary-500));
   color: var(--color-neutral-50);
 }
 
 .btn-priority:hover:not(:disabled) {
-  background: var(--color-accent-yellow-600) !important;
+  background: var(--color-accent-green-600) !important;
 }
 
 .btn-call:hover:not(:disabled) {
@@ -467,7 +467,7 @@ html, body {
 }
 
 .number-value.is-priority {
-  color: var(--color-accent-yellow-600);
+  color: var(--color-accent-green-600);
 }
 
 .number-value.idle {
@@ -542,8 +542,8 @@ html, body {
 }
 
 .release-ticket.is-priority {
-  color: var(--color-accent-yellow-600);
-  border-color: var(--color-accent-yellow-400);
+  color: var(--color-accent-green-600);
+  border-color: var(--color-accent-green-400);
 }
 
 .release-ticket:hover:not(:disabled) {
@@ -552,7 +552,7 @@ html, body {
 }
 
 .release-ticket.is-priority:hover:not(:disabled) {
-  background: var(--color-accent-yellow-600);
+  background: var(--color-accent-green-600);
   color: var(--color-neutral-50);
 }
 
@@ -602,7 +602,7 @@ html, body {
 }
 
 .other-card.priority-active {
-  border: 2px solid var(--color-accent-yellow-400);
+  border: 2px solid var(--color-accent-green-400);
 }
 
 .other-card.is-me {
@@ -1063,15 +1063,15 @@ tbody td {
 }
 
 .counter-panel.priority {
-  border-color: var(--color-accent-yellow-400);
+  border-color: var(--color-accent-green-400);
 }
 
 .counter-panel.priority::before {
-  background: var(--color-accent-yellow-400);
+  background: var(--color-accent-green-400);
 }
 
 .counter-panel.priority .counter-number {
-  color: var(--color-accent-yellow-400);
+  color: var(--color-accent-green-400);
 }
 
 .counter-panel-label {
@@ -1111,7 +1111,7 @@ tbody td {
   font-family: var(--font-body);
   font-size: var(--font-size-body-sm);
   letter-spacing: 0.05em;
-  color: var(--color-accent-yellow-500);
+  color: var(--color-accent-green-500);
   margin-top: -0.5rem;
 }
 
@@ -1167,8 +1167,8 @@ tbody td {
 }
 
 .release-chip.is-priority {
-  color: var(--color-accent-yellow-400);
-  border-color: var(--color-accent-yellow-400);
+  color: var(--color-accent-green-400);
+  border-color: var(--color-accent-green-400);
 }
 
 .release-strip .release-empty {
